@@ -4,7 +4,7 @@ import json
 import sys
 import io
 from api_gov import fetch_brreg_basic_info, fetch_brreg_financials, fetch_brreg_roles
-from scraper import scrape_company_website
+from scraper import scrape_company_website, close_browser
 from models import ResultEnvelope, ResultState
 
 async def process_company(orgnr: str) -> ResultEnvelope:
@@ -61,7 +61,10 @@ async def main():
             return await process_company(str(orgnr))
             
     tasks = [sem_process(orgnr) for orgnr in org_numbers]
-    results = await asyncio.gather(*tasks)
+    try:
+        results = await asyncio.gather(*tasks)
+    finally:
+        await close_browser()
     
     # Strictly output sequentially to guarantee 100 lines and prevent output corruption
     with open(args.output, "w", encoding="utf-8") as f:

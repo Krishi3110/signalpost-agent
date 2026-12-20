@@ -13,6 +13,8 @@ async def fetch_brreg_basic_info(orgnr: str) -> CompanyProfile | None:
         for attempt in range(3):
             try:
                 response = await client.get(url, headers=HEADERS)
+                if response.status_code in (400, 404, 410):
+                    return None  # not found / deleted entity: retrying won't change it
                 if response.status_code != 200:
                     if attempt == 2: print(f"Gov API failed for {orgnr}: {response.status_code}", file=sys.stderr)
                     await asyncio.sleep(2 ** attempt)
@@ -67,6 +69,8 @@ async def fetch_brreg_financials(profile: CompanyProfile) -> CompanyProfile:
         for attempt in range(3):
             try:
                 response = await client.get(url, headers=HEADERS)
+                if response.status_code in (204, 404):
+                    return profile  # no filed accounts (common for small firms); retrying only wastes ~7s
                 if response.status_code != 200:
                     if attempt == 2: print(f"Financial API failed for {profile.orgnr}: {response.status_code}", file=sys.stderr)
                     await asyncio.sleep(2 ** attempt)
@@ -75,7 +79,10 @@ async def fetch_brreg_financials(profile: CompanyProfile) -> CompanyProfile:
                 data = response.json()
                 if not data: return profile
                     
-                latest = data[0]
+                # The API doesn't guarantee order: pick the most recent accounting period explicitly.
+                def period_end(r):
+                    return ((r.get("regnskapsperiode") or {}).get("tilDato") or "") if isinstance(r, dict) else ""
+                latest = max(data, key=period_end) if isinstance(data, list) else data
                 timestamp = datetime.now(timezone.utc)
                 
                 def create_fact(value) -> Fact:
@@ -100,6 +107,10 @@ async def fetch_brreg_financials(profile: CompanyProfile) -> CompanyProfile:
                 debt = find_val(latest, "sumGjeld")
                 assets = find_val(latest, "sumEgenkapitalGjeld")
                 
+                fy_end = period_end(latest)
+                if fy_end: profile.facts["financial_year_end"] = create_fact(fy_end)
+                currency = latest.get("valuta") if isinstance(latest, dict) else None
+                if currency: profile.facts["financial_currency"] = create_fact(currency)
                 if op_prof is not None: profile.facts["operating_profit"] = create_fact(op_prof)
                 if rev is not None: profile.facts["revenue"] = create_fact(rev)
                 if debt is not None: profile.facts["total_debt"] = create_fact(debt)

@@ -30,6 +30,22 @@ docker run --rm -i \
   signalpost-agent --input /app/test_input.json --output /app/results.jsonl
 ```
 
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | (required for Gemini) | API key |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Model used for website fact extraction |
+| `LLM_BACKEND` | `gemini` | `gemini` or `ollama` |
+| `OLLAMA_MODEL` | `qwen3:14b` | Local model when `LLM_BACKEND=ollama` |
+| `PLAYWRIGHT_CONCURRENCY` | `3` | Parallel headless pages (one shared browser per run) |
+
+## Tests
+
+```bash
+python -m unittest test_offline   # no network or API key needed
+```
+
 ## Output States
 The `ResultEnvelope` strictly adheres to one of six evaluator states: `available`, `not_available`, `blocked`, `not_applicable`, `ambiguous`, or `failed`.
 

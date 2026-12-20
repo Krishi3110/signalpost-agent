@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.log
+stdout*.txt
+stderr*.txt
+results*.jsonl
+submission_profiles.jsonl
+eval_100_output.jsonl
